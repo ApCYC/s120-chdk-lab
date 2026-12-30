@@ -1,0 +1,23 @@
+# Obsidian local state
+.obsidian/workspace.json
+.obsidian/workspace-mobile.json
+.obsidian/cache
+
+# Canon firmware dumps (do not commit copyrighted ROMs)
+dumps/*.BIN
+dumps/*.bin
+PRIMARY.BIN
+*.dump
+
+# Build outputs & CHDK binaries
+build/
+*.o
+*.elf
+*.flt
+*.FI2
+DISKBOOT.BIN
+
+# OS & temporary files
+.DS_Store
+Thumbs.db
+*~
