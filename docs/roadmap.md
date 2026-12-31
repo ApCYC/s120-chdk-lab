@@ -38,6 +38,6 @@ tags:
 
 - [x] 驗證 LED 實體位址（點燈測試：`0xD20B0994` 機背綠燈實測成功）
 - [x] 製作 `BOOTDISK` 開機記憶卡（FAT32 `0x1E0` + Lock 防寫開關 + `DISKBOOT.BIN` v11 實測成功）
-- [ ] 建立 `loader/s120` 並驗證 `DISKBOOT.BIN` 可正常載入啟動
-- [ ] 建立 `platform/s120`（`boot.c`、`kbd.c`、`lib.c`、`capt_seq.c`）
-- [ ] 逐步驗證核心功能：CHDK 選單顯示 → 覆寫快門/ISO → 間隔攝影腳本（Lua/uBASIC）→ RAW/直方圖
+- [x] 建立 `loader/s120` 並驗證 `DISKBOOT.BIN` 可正常載入啟動（Stage 3A 實測進入 CHDK 開機畫面與主選單！）
+- [ ] 建立 `platform/s120`（`boot.c`、`kbd.c`、`lib.c` 已完成並開機驗證；待補 `capt_seq.c`、`filewrite.c`）
+- [ ] 逐步驗證核心功能：CHDK 選單顯示（已達成）→ 全按鍵/雙轉盤/拍照驗證 → 覆寫快門/ISO → 間隔攝影腳本（Lua/uBASIC）→ RAW/直方圖
