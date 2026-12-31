@@ -10,9 +10,11 @@ PRIMARY.BIN
 *.dump
 
 # Build outputs & CHDK binaries
+chdk/
 build/
 *.o
 *.elf
+*.bin
 *.flt
 *.FI2
 DISKBOOT.BIN

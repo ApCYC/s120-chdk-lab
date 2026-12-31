@@ -1,0 +1,6 @@
+S120 P-ID 0x3275 (12917)  S120  DIGIC VI DRYOS 2.3 release #0052  2013
+
+Stage 3A experimental port (based on g16 1.01a reference):
+- Verified on S120 1.01a (GM1.01A)
+- Boot + SpyTask + PhySw + Ximr RGBA UI enabled
+- capt_seq / filewrite hooks not enabled yet (Stage 3C)

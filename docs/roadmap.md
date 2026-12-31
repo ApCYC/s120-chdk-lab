@@ -20,24 +20,24 @@ tags:
 
 ## Phase 1：Canon Basic（`extend.m`）啟動驗證
 
-- [ ] 準備一張 32GB 以下、FAT32 格式的備用 SD 卡
-- [ ] 在 Linux 寫入 SD 卡開機磁區 `SCRIPT` 標記（位移 `0x1F0`）
-- [ ] 建立 `script.req`（內容為 `for DC_scriptdisk`）與最小唯讀 `extend.m`（Hello World 螢幕顯示）
-- [ ] 以回放模式開機並確認 Canon Basic 腳本成功執行
+- [x] 準備一張 32GB 以下、FAT32 格式的備用 SD 卡
+- [x] 在 Linux 寫入 SD 卡開機磁區 `SCRIPT` 標記（位移 `0x1F0`）
+- [x] 建立 `script.req`（內容為 `for DC_scriptdisk`）與最小唯讀 `extend.m`（Hello World 螢幕顯示）
+- [x] 以回放模式開機並確認 Canon Basic 腳本成功執行
 - [ ] 測試安全唯讀資訊查詢（例如版本資訊／快門數）
 
 ## Phase 2：`1.01a` 韌體傾印與工具鏈分析
 
-- [ ] 使用 Canon Basic Universal Dumper 傾印 `1.01a` ROM 至 `dumps/PRIMARY.BIN`
-- [ ] 驗證傾印檔完整性（檔案大小約 67 MB、ROM 起始結構與字串檢查）
-- [ ] 建立 CHDK 編譯環境（ARM GCC 工具鏈 + CHDK 原始碼）
-- [ ] 執行 `finsig_thumb2` 分析 `1.01a` 韌體並產出 `stubs_entry.S`
-- [ ] 比對 `platform/g16` 與 S120 `1.01a` 的記憶體配置、按鍵對應與 LED 位址
+- [x] 使用 Canon Basic Universal Dumper 傾印 `1.01a` ROM 至 `dumps/PRIMARY.BIN`
+- [x] 驗證傾印檔完整性（檔案大小約 67 MB、ROM 起始結構與字串檢查）
+- [x] 建立 CHDK 編譯環境（ARM GCC 工具鏈 + CHDK 原始碼）
+- [x] 執行 `finsig_thumb2` 分析 `1.01a` 韌體並產出 `stubs_entry.S`
+- [x] 比對 `platform/g16` 與 S120 `1.01a` 的記憶體配置、按鍵對應與 LED 位址
 
 ## Phase 3：CHDK 最小可開機版本與功能推進
 
-- [ ] 驗證 LED 實體位址（點燈測試）
-- [ ] 製作 `BOOTDISK` 開機記憶卡（FAT32 + Lock 防寫開關）
+- [x] 驗證 LED 實體位址（點燈測試：`0xD20B0994` 機背綠燈實測成功）
+- [x] 製作 `BOOTDISK` 開機記憶卡（FAT32 `0x1E0` + Lock 防寫開關 + `DISKBOOT.BIN` v11 實測成功）
 - [ ] 建立 `loader/s120` 並驗證 `DISKBOOT.BIN` 可正常載入啟動
 - [ ] 建立 `platform/s120`（`boot.c`、`kbd.c`、`lib.c`、`capt_seq.c`）
 - [ ] 逐步驗證核心功能：CHDK 選單顯示 → 覆寫快門/ISO → 間隔攝影腳本（Lua/uBASIC）→ RAW/直方圖
