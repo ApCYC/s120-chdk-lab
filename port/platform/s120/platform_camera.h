@@ -89,7 +89,7 @@
 
     #define CAM_HAS_FILEWRITETASK_HOOK          1
     #undef  CAM_HOTSHOE_OVERRIDE
-    #undef  CAM_DATE_FOLDER_NAMING
+    #define CAM_DATE_FOLDER_NAMING              0x80
 
     #define CAM_ZEBRA_NOBUF                     1
 

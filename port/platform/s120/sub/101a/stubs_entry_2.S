@@ -7,6 +7,7 @@
 #define NULL_SUB 0xfc02109d
 
 NHSTUB(CancelHPTimer                          ,0xfc14f781) // Verified after SetHPTimerAfterTimeout @0xfc14f780
+NHSTUB(GetImageFolder                         ,0xfc2e6257) // Verified in CobjMngr.c: calls sub_fc2e61c4 (cmp r3, #0x80 @ 0xfc2e61cc -> sub_fc23ea8a)
 NHSTUB(LockMainPower                          ,0xfc14fd95) // Exported @0xfc14fe58 (subw r1, pc, #0xbf)
 NHSTUB(LogCameraEvent                         ,0xfc2e9ceb) // From funcs_by_name.csv
 NHSTUB(MakeSDCardBootable                     ,0xfc31ab43) // Verified @0xfc31ab42 (writes BOOTDISK at 0x40/0x1e0)

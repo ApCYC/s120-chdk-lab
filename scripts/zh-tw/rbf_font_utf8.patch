@@ -1,5 +1,170 @@
+diff --git a/core/gui_draw_text.c b/core/gui_draw_text.c
+index 32b23ab..ecc89f7 100644
+--- a/core/gui_draw_text.c
++++ b/core/gui_draw_text.c
+@@ -5,18 +5,63 @@
+ //-------------------------------------------------------------------
+ // String & text functions
+ 
++// Draw a compact 1bpp CJK glyph with optional X and Y scaling
++static void draw_cjk_glyph_scaled(coord x, coord y, const unsigned char *cdata, int gw, int gh, int stride, twoColors cl, int xsize, int ysize)
++{
++    color fg = FG_COLOR(cl);
++    color bg = BG_COLOR(cl);
++    twoColors clf = MAKE_COLOR(fg, fg);
++    twoColors clb = MAKE_COLOR(bg, bg);
++
++    int yy, xx;
++    if ((xsize == 1) && (ysize == 1))
++    {
++        for (yy = 0; yy < gh; ++yy)
++        {
++            const unsigned char *row = cdata + yy * stride;
++            for (xx = 0; xx < gw; ++xx)
++            {
++                draw_pixel(x + xx, y + yy, (row[xx >> 3] & (1 << (xx & 7))) ? fg : bg);
++            }
++        }
++        return;
++    }
++
++    for (yy = 0; yy < gh; ++yy)
++    {
++        const unsigned char *row = cdata + yy * stride;
++        for (xx = 0; xx < gw; ++xx)
++        {
++            int on = (row[xx >> 3] & (1 << (xx & 7))) != 0;
++            draw_rectangle(x + xx * xsize, y + yy * ysize,
++                           x + (xx + 1) * xsize - 1, y + (yy + 1) * ysize - 1,
++                           on ? clf : clb, RECT_BORDER0 | DRAW_FILLED);
++        }
++    }
++}
++
+ // Draw a single line string up to a maximum pixel width
+ int draw_string_clipped(coord x, coord y, const char *s, twoColors cl, int max_width)
+ {
+-    while (*s && (*s != '\n') && (max_width >= FONT_WIDTH))
++    while (*s && (*s != '\n'))
+     {
+-        draw_char(x, y, *s, cl);
+-        s++;
+-        max_width -= FONT_WIDTH;
+-        x += FONT_WIDTH;
+-        if ((x>=camera_screen.width) && (*s))
++        unsigned int cp;
++        const unsigned char *g;
++        int gw = 0, gh = 0, stride = 0;
++        int bytes = cjk_utf8_decode_next(s, &cp, &g, &gw, &gh, &stride);
++        int cw = g ? gw : FONT_WIDTH;
++        if (max_width < cw)
++            break;
++        if (g)
++            draw_cjk_glyph_scaled(x, y, g, gw, gh, stride, cl, 1, 1);
++        else
++            draw_char(x, y, (char)cp, cl);
++        s += bytes;
++        max_width -= cw;
++        x += cw;
++        if ((x >= camera_screen.width) && (*s))
+         {
+-            draw_char(x-FONT_WIDTH,y, '>', cl);
++            draw_char(x - FONT_WIDTH, y, '>', cl);
+             break;
+         }
+     }
+@@ -38,11 +83,7 @@ int draw_string_justified(coord x, coord y, const char *s, twoColors cl, int xo,
+ {
+     // Get length in pixels
+     const char *e = strchr(s, '\n');
+-    int l;
+-    if (e)
+-        l = (e - s) * FONT_WIDTH;
+-    else
+-        l = strlen(s) * FONT_WIDTH;
++    int l = cjk_utf8_line_cols(s, e) * FONT_WIDTH;
+     if (l > max_width) l = max_width;
+ 
+     // Calculate justification offset
+@@ -84,12 +125,12 @@ int text_dimensions(const char *s, int width, int max_chars, int *max_lines)
+         const char *e = strchr(s, '\n');
+         if (e)
+         {
+-            n = e - s;
++            n = cjk_utf8_line_cols(s, e);
+             e++;
+         }
+         else
+         {
+-            n = strlen(s);
++            n = cjk_utf8_line_cols(s, 0);
+         }
+ 
+         if (n > width) width = n;
+@@ -158,12 +199,20 @@ void draw_string_scaled(coord x, coord y, const char *s, twoColors cl, int xsize
+ {
+     while (*s && (*s != '\n'))
+     {
+-        draw_char_scaled(x, y, *s, cl, xsize, ysize);
+-        s++;
+-        x+=FONT_WIDTH*xsize;
+-        if ((x>=camera_screen.width) && (*s))
++        unsigned int cp;
++        const unsigned char *g;
++        int gw = 0, gh = 0, stride = 0;
++        int bytes = cjk_utf8_decode_next(s, &cp, &g, &gw, &gh, &stride);
++        int cw = g ? gw : FONT_WIDTH;
++        if (g)
++            draw_cjk_glyph_scaled(x, y, g, gw, gh, stride, cl, xsize, ysize);
++        else
++            draw_char_scaled(x, y, (char)cp, cl, xsize, ysize);
++        s += bytes;
++        x += cw * xsize;
++        if ((x >= camera_screen.width) && (*s))
+         {
+-            draw_char_scaled(x-FONT_WIDTH*xsize,y, '>', cl, xsize, ysize);
++            draw_char_scaled(x - FONT_WIDTH * xsize, y, '>', cl, xsize, ysize);
+             break;
+         }
+     }
+diff --git a/core/gui_mbox.c b/core/gui_mbox.c
+index 31ba352..997578f 100644
+--- a/core/gui_mbox.c
++++ b/core/gui_mbox.c
+@@ -4,6 +4,7 @@
+ #include "keyboard.h"
+ #include "gui.h"
+ #include "gui_draw.h"
++#include "font.h"
+ #include "gui_lang.h"
+ #include "gui_mbox.h"
+ 
+@@ -85,7 +86,7 @@ void gui_mbox_draw()
+         int bw=(mbox_buttons_num*BUTTON_SIZE*FONT_WIDTH+(mbox_buttons_num-1)*BUTTON_SEP);
+ 
+         int h = MAX_LINES;
+-        int w = text_dimensions(mbox_msg, strlen(mbox_title), MAX_WIDTH, &h) + 2;
++        int w = text_dimensions(mbox_msg, cjk_utf8_line_cols(mbox_title, 0), MAX_WIDTH, &h) + 2;
+ 
+         if (bw+BUTTON_SEP > w*FONT_WIDTH)
+             w = (bw+BUTTON_SEP)/FONT_WIDTH+1;
+diff --git a/include/font.h b/include/font.h
+index b20e3c1..4409b12 100644
+--- a/include/font.h
++++ b/include/font.h
+@@ -41,6 +41,10 @@ extern int rbf_draw_menu_header(int x, int y, int len, char symbol, const char *
+ extern void rbf_enable_cursor(int s, int e);
+ extern void rbf_disable_cursor();
+ 
++// Shared compact CJK UTF-8 helpers (implemented in rbf_font.c)
++extern int cjk_utf8_decode_next(const char *str, unsigned int *cp, const unsigned char **glyph, int *gw, int *gh, int *stride);
++extern int cjk_utf8_line_cols(const char *str, const char *end);
++
+ //-------------------------------------------------------------------
+ #endif
+ 
 diff --git a/lib/font/rbf_font.c b/lib/font/rbf_font.c
-index 181694d..c282d31 100644
+index 181694d..3a65251 100644
 --- a/lib/font/rbf_font.c
 +++ b/lib/font/rbf_font.c
 @@ -56,6 +56,26 @@ static unsigned char *ubuffer = 0;                  // uncached memory buffer fo
@@ -29,7 +194,7 @@ index 181694d..c282d31 100644
  //-------------------------------------------------------------------
  
  font *new_font() {
-@@ -288,21 +308,199 @@ int rbf_symbol_width(int ch) {
+@@ -288,21 +308,228 @@ int rbf_symbol_width(int ch) {
      return rbf_symbol_font->wTable[ch];
  }
  
@@ -117,7 +282,7 @@ index 181694d..c282d31 100644
 +
 +// Decode next UTF-8 3-byte CJK char or fall back cleanly to 1-byte legacy/ASCII char.
 +// Never reads past '\0'. Returns bytes consumed (1 or 3).
-+static int utf8_decode_next(const char *str, unsigned int *cp, const unsigned char **glyph) {
++int cjk_utf8_decode_next(const char *str, unsigned int *cp, const unsigned char **glyph, int *gw, int *gh, int *stride) {
 +    unsigned char b0 = (unsigned char)str[0];
 +    *glyph = 0;
 +
@@ -134,6 +299,9 @@ index 181694d..c282d31 100644
 +                    if (g) {
 +                        *cp = val;
 +                        *glyph = g;
++                        if (gw) *gw = cjk_hdr.width;
++                        if (gh) *gh = cjk_hdr.height;
++                        if (stride) *stride = cjk_hdr.stride;
 +                        return 3;
 +                    }
 +                    if (is_cjk_codepoint(val)) {
@@ -147,6 +315,32 @@ index 181694d..c282d31 100644
 +
 +    *cp = b0;
 +    return 1;
++}
++
++// Compute display width in 8px FONT_WIDTH columns (2 per CJK char, 1 per ASCII/legacy byte).
++// If end != NULL, stops at end.
++int cjk_utf8_line_cols(const char *str, const char *end) {
++    int cols = 0;
++    if (!str)
++        return 0;
++    while (*str && (!end || str < end)) {
++        unsigned int cp;
++        const unsigned char *g;
++        int gw = 0;
++        int bytes = cjk_utf8_decode_next(str, &cp, &g, &gw, 0, 0);
++        if (end && (str + bytes > end))
++            break;
++        if (g)
++            cols += (gw + FONT_WIDTH - 1) / FONT_WIDTH;
++        else
++            cols += 1;
++        str += bytes;
++    }
++    return cols;
++}
++
++static int utf8_decode_next(const char *str, unsigned int *cp, const unsigned char **glyph) {
++    return cjk_utf8_decode_next(str, cp, glyph, 0, 0, 0);
 +}
 +
 +static int cjk_draw_glyph(int x, int y, const unsigned char *cdata, twoColors cl) {
@@ -234,7 +428,7 @@ index 181694d..c282d31 100644
  
      return l;
  }
-@@ -377,7 +575,9 @@ int rbf_draw_string_c(int x, int y, const char *str, twoColors c1, int c, twoCol
+@@ -377,7 +604,9 @@ int rbf_draw_string_c(int x, int y, const char *str, twoColors c1, int c, twoCol
       int l=0, i=0;
  
       while (*str) {
@@ -245,7 +439,7 @@ index 181694d..c282d31 100644
            ++i;
       }
       return l;
-@@ -411,12 +611,17 @@ int rbf_draw_clipped_string(int x, int y, const char *str, twoColors cl, int l,
+@@ -411,12 +640,17 @@ int rbf_draw_clipped_string(int x, int y, const char *str, twoColors cl, int l,
      twoColors inv_cl = MAKE_COLOR(FG_COLOR(cl), BG_COLOR(cl));
  
      // Draw chars from string up to max pixel length

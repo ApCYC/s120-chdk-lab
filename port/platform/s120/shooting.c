@@ -147,7 +147,20 @@ long get_target_file_num()
     return get_exposure_counter();
 }
 
+#if defined(CAM_DATE_FOLDER_NAMING)
+/*
+  CAM_DATE_FOLDER_NAMING = 0x80 (verified in CobjMngr.c sub_fc2e61c4 @ 0xfc2e61cc)
+  S120 _GetImageFolder (0xfc2e6257) takes 3 args (out, file_counter, mode);
+  4th arg (time) matches G16/SX280 calling convention and is harmlessly ignored.
+*/
+void get_target_dir_name(char *out)
+{
+    extern void _GetImageFolder(char*, int, int, int);
+    _GetImageFolder(out, get_file_next_counter(), CAM_DATE_FOLDER_NAMING, time(NULL));
+}
+#else
 long get_target_dir_num()
 {
     return 0;
 }
+#endif
