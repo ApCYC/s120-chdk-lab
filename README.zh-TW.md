@@ -64,69 +64,72 @@ tags:
 
 ```text
 s120-chdk-lab/
-├── README.md                 # 英文總覽與建置說明
+├── README.md                 # 英文總覽、避坑指南與建置說明
 ├── README.zh-TW.md           # 臺灣繁體中文總覽
 ├── docs/
 │   └── roadmap.md            # 分階段技術路線與檢查清單
+├── patches/
+│   ├── chdk-s120-build.patch # 上游 CHDK 建置修正補丁（GCC 14–16、Thumb-2 模組、camera_list.csv）
+│   └── localbuildconf.inc.example # 現成可用的 localbuildconf.inc 範本
 ├── port/
 │   ├── loader/s120/          # S120 1.01a 載入器（loader）
 │   └── platform/s120/        # S120 1.01a 平台移植碼（boot, kbd, shooting, capt_seq, filewrite, CRC）
 ├── scripts/
+│   ├── build.sh              # 一鍵拉取 CHDK、套用所有補丁、建置（可選 --package 打包）
+│   ├── package_release.py    # 打包 GitHub Releases 用 SD 卡開箱即用包（不含原廠 ROM）
 │   ├── blinker/              # 獨立 LED GPIO 點燈測試（0xD20B0994）
 │   ├── canon-basic/          # Canon Basic 腳本（script.req, extend*.m, script_disk_tool.py）
 │   └── zh-tw/                # zh_tw.lng, zh_tw16.cjk, build_cjk_font.py, rbf_font_utf8.patch
 ├── notes/                    # 傾印紀錄、finsig/G16 對照與 Stage 3B 除錯筆記
-└── dumps/                    # 本機 ROM 傾印檔目錄（*.BIN 已由 .gitignore 排除）
+├── dumps/                    # 本機 ROM 傾印檔目錄（*.BIN 已由 .gitignore 排除）
+└── dist/                     # 本機打包釋出壓縮檔輸出目錄（已由 .gitignore 排除）
 ```
 
-## 從原始碼建置
+## 快速開始（下載 Release 開箱即用，免編譯）
+
+如果你只是想在 **Canon PowerShot S120（`1.01a`）** 上直接體驗 CHDK 與臺灣繁體中文介面，**不需要安裝編譯環境**：
+
+1. 前往本專案的 **GitHub Releases** 頁面，下載預先編譯並通過實機驗證的 **`s120-101a-chdk-zh_tw.zip`**（僅含 GPL-2.0 CHDK 產物與繁中語系字型，不含任何 Canon 原廠 ROM）。
+2. 準備一張備用 **FAT32 SD 卡**（建議 32 GB 以下），並在開機磁區位移 `0x1E0` 寫入 `BOOTDISK` 標記（可使用 `scripts/canon-basic/script_disk_tool.py`、STICK 或 EOScard）。
+3. 將壓縮檔內容直接解壓至 **SD 卡根目錄**，確認包含 `DISKBOOT.BIN`、`CHDK/MODULES/*.flt`、`CHDK/LANG/zh_tw.lng` 與 `CHDK/FONTS/zh_tw16.cjk`。
+4. 將 SD 卡側邊的實體 **防寫開關撥至 LOCK**（CHDK 會於軟體層忽略唯讀狀態，不影響正常存檔與 DNG 拍攝）。
+5. 開機進入 CHDK 後，依序操作：
+   `<ALT>` → `MENU` → `CHDK Settings` → `Menu Settings` → `Language...` → 選擇 **`ZH_TW.LNG`**（`zh_tw16.cjk` 會自動懶載入，無須另外手動指定字型檔）。
+
+## 從原始碼建置（一鍵腳本）
 
 前置工具：`git`、`make`、`python3`、主機端 `gcc`/`g++` 以及 `arm-none-eabi-gcc` / `arm-none-eabi-binutils` / `arm-none-eabi-newlib`。
 
-```bash
-# 1. 取得本專案並在目錄內拉取 CHDK 官方原始碼（dumps/ 與 chdk/ 均已忽略）
-cd /path/to/s120-chdk-lab
-git clone https://github.com/CHDK/chdk.git chdk
-
-# 2. 複製 S120 1.01a 移植檔案至 chdk/
-cp -r port/loader/s120 chdk/loader/s120
-cp -r port/platform/s120 chdk/platform/s120
-
-# 3. 套用 UTF-8 CJK 介面補丁並複製語系與字型檔
-git -C chdk apply ../scripts/zh-tw/rbf_font_utf8.patch
-mkdir -p chdk/CHDK/LANG chdk/CHDK/FONTS
-cp scripts/zh-tw/zh_tw.lng chdk/CHDK/LANG/zh_tw.lng
-cp scripts/zh-tw/zh_tw16.cjk chdk/CHDK/FONTS/zh_tw16.cjk
-
-# 4. 單執行緒建置（請勿使用 -j，避免 CHDK Makefile 平行競爭錯誤）
-make -C chdk PLATFORM=s120 PLATFORMSUB=101a clean
-make -C chdk PLATFORM=s120 PLATFORMSUB=101a fir
-```
-
-> **建置注意事項（GCC 16 與單執行緒）**
-> - 請務必使用單執行緒 `make`（**不要加 `-j`**），避免自動產生的標頭檔或連結步驟發生競爭錯誤。
-> - 若使用較新的工具鏈（如 GCC 16），可視需要於 `arm_rules.inc` / `makefile_modules.inc` 放寬新增的預設警告或 C 標準檢查。
-> - 若修改 `scripts/zh-tw/zh_tw.lng`，請重跑 `python3 scripts/zh-tw/build_cjk_font.py` 重新產生 `zh_tw16.cjk`。
-
-## SD 卡準備與切換 `ZH_TW.LNG`
-
-1. 準備一張備用 **FAT32 SD 卡**（建議 32 GB 以下），並在開機磁區位移 `0x1E0` 寫入 `BOOTDISK` 標記（可用 `scripts/canon-basic/script_disk_tool.py` 協助檢查／設定）。
-2. 將建置產物複製至 SD 卡（請將 `/run/media/$USER/CANON_DC` 替換為實際掛載路徑）：
+我們在移植過程踩過的編譯器與 Makefile 坑都已整理進 `patches/chdk-s120-build.patch` 與 `patches/localbuildconf.inc.example`。直接執行一鍵腳本即可自動拉取官方 CHDK、套用全部補丁並單執行緒建置：
 
 ```bash
-SD="/run/media/$USER/CANON_DC"
-cp chdk/bin/DISKBOOT.BIN "$SD/"
-mkdir -p "$SD/CHDK/MODULES" "$SD/CHDK/LANG" "$SD/CHDK/FONTS"
-cp chdk/CHDK/MODULES/*.flt "$SD/CHDK/MODULES/"
-cp chdk/CHDK/LANG/zh_tw.lng "$SD/CHDK/LANG/"
-cp chdk/CHDK/FONTS/zh_tw16.cjk "$SD/CHDK/FONTS/"
-sync
+# 自動拉取官方 CHDK（若尚未存在）、同步 S120 移植碼、套用所有補丁並建置
+./scripts/build.sh
+
+# 建置完成後，順便打包 SD 卡開箱即用包 dist/s120-101a-chdk-zh_tw.zip
+./scripts/build.sh --package
+
+# 若已建置過、只想重新打包壓縮檔（免重編）
+python3 scripts/package_release.py
 ```
 
-3. 將 SD 卡側邊的實體 **防寫開關撥至 LOCK**（CHDK 會於軟體層忽略唯讀狀態，不影響正常存檔）。
-4. 開機進入 CHDK 後，依序操作：
-   `<ALT>` → `MENU` → `CHDK Settings` → `Menu Settings` → `Language...` → 選擇 **`ZH_TW.LNG`**。
-   （`zh_tw16.cjk` 會自動懶載入，無須另外手動指定字型檔。）
+> 若修改過 `scripts/zh-tw/zh_tw.lng`，請先執行 `python3 scripts/zh-tw/build_cjk_font.py` 重新產生 `zh_tw16.cjk`，再跑 `./scripts/build.sh`。
+
+## 避坑指南（一路走來的除錯紀錄與解法）
+
+以下整理本專案在 S120 `1.01a` 開發與實機測試過程踩過的所有關鍵坑，相關修正皆已直接內建於 `port/`、`patches/` 與 `scripts/`，讓後續接手或自行編譯的玩家不用重踩一次：
+
+| 領域 | 現象／踩到的坑 | 根本原因 | 已內建的解法 |
+| :--- | :--- | :--- | :--- |
+| **建置（平行編譯）** | 使用 `make -j` 時隨機出現標頭檔缺失或連結失敗 | 上游 CHDK Makefile 存在平行建置競爭條件 | 一律單執行緒執行 `make`（`scripts/build.sh` 已內建處理）。 |
+| **建置（GCC 14–16 檢查）** | 新版 ARM GCC 直接被 CHDK 版本檢查擋掉中斷 | 上游 Makefile 預設僅放行舊版 GCC | `patches/localbuildconf.inc.example` 加入 `DISABLE_GCC_VERSION_CHECK=1`。 |
+| **建置（預設 C23 語法）** | GCC 15/16 編譯舊 C 原始碼時報錯 | 新版 GCC 預設改採 C23 標準 | `patches/chdk-s120-build.patch` 於 `arm_rules.inc` 加入 `-std=gnu17`。 |
+| **建置（Thumb-2 模組）** | Thumb-2 `.flt` 動態模組可能觸發尾呼叫最佳化異常 | 長跳轉邊界上的 sibling-call 最佳化問題 | `patches/chdk-s120-build.patch` 於 `makefile_modules.inc` 加入 `-fno-optimize-sibling-calls`。 |
+| **建置（`camera_list.csv`）** | 部分 CHDK 腳本或建置目標認不得 `s120 101a` | 上游 `camera_list.csv` 尚未登錄 `s120` | `patches/chdk-s120-build.patch` 補上 `s120,101a,ALPHA,,`。 |
+| **開機（記憶卡錯誤）** | 開機間歇性跳出原生「記憶卡錯誤（Memory card error）」 | `task_Startup_my()` 中的 `SdPowerOff` 誤植為 `sub_fc0acbaa` | `port/platform/s120/sub/101a/boot.c` 修正為 `sub_fc0acae6`（詳見 [Stage 3B 筆記](notes/phase3b-stability-fixes.md)）。 |
+| **轉盤（`<ALT>` 當機）** | `<ALT>` 轉動轉盤後退出立即當機關機（`ASSERT!! RotaryEncoder_Camif.c Line 523`） | `dial_positions` 位址偏移少算 `0x10`（誤設為 `0x0000fcd0`） | `port/platform/s120/sub/101a/stubs_min.S` 修正為 `0x0000fce0`（詳見 [Stage 3B 筆記](notes/phase3b-stability-fixes.md)）。 |
+| **DNG／日期資料夾** | 拍 DNG 寫入 Canon 日期資料夾時當機（`ASSERT!! DriveLetterManager.c Line 105`） | `GetImageFolder` 指向的版本未帶 `'A'` 磁碟機代號前綴 | `port/platform/s120/` 將 `GetImageFolder` 指向 `0xfc2e6321` 並啟用 `CAM_DATE_FOLDER_NAMING = 0x80`。 |
+| **UTF-8 中文介面** | `<ALT>` 說明畫面與對話框出現中文字截斷亂碼或排版錯位 | 原生 8-bit `draw_string` 以位元組數而非顯示欄寬計算截斷與補白 | `scripts/zh-tw/rbf_font_utf8.patch` 實作 `cjk_utf8_decode_next`、`cjk_utf8_line_cols`、`draw_utf8_padded`。 |
 
 ## 安全原則與免責聲明
 

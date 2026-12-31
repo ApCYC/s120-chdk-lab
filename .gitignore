@@ -12,6 +12,7 @@ PRIMARY.BIN
 # Build outputs & CHDK binaries
 chdk/
 build/
+dist/
 *.o
 *.elf
 *.bin
@@ -23,3 +24,5 @@ DISKBOOT.BIN
 .DS_Store
 Thumbs.db
 *~
+__pycache__/
+*.pyc

@@ -64,69 +64,72 @@ All core milestones are **hardware-verified on S120 `1.01a`**. See the full chec
 
 ```text
 s120-chdk-lab/
-├── README.md                 # English overview & build guide
+├── README.md                 # English overview, pitfalls & build guide
 ├── README.zh-TW.md           # Taiwan Traditional Chinese overview
 ├── docs/
 │   └── roadmap.md            # Phase-by-phase checklist
+├── patches/
+│   ├── chdk-s120-build.patch # Upstream CHDK build fixes (GCC 14–16, Thumb-2 modules, camera_list.csv)
+│   └── localbuildconf.inc.example # Ready-to-use localbuildconf.inc template
 ├── port/
 │   ├── loader/s120/          # CHDK loader for S120 1.01a
 │   └── platform/s120/        # CHDK platform port (boot, kbd, shooting, capt_seq, filewrite, CRC)
 ├── scripts/
+│   ├── build.sh              # One-command clone, patch, build (and optional --package)
+│   ├── package_release.py    # Packages SD-card ready ZIP for GitHub Releases (no ROM included)
 │   ├── blinker/              # Standalone LED GPIO blinker test (0xD20B0994)
 │   ├── canon-basic/          # Canon Basic scripts (script.req, extend*.m, script_disk_tool.py)
 │   └── zh-tw/                # zh_tw.lng, zh_tw16.cjk, build_cjk_font.py, rbf_font_utf8.patch
 ├── notes/                    # Dump logs, finsig/G16 comparison, and Stage 3B debugging notes
-└── dumps/                    # Local ROM dump directory (*.BIN ignored by .gitignore)
+├── dumps/                    # Local ROM dump directory (*.BIN ignored by .gitignore)
+└── dist/                     # Local packaged release ZIP output (ignored by .gitignore)
 ```
 
-## Build from Source
+## Quick Start (Pre-built Release — No Compilation Needed)
+
+If you just want to run CHDK + Taiwan Traditional Chinese UI on your **S120 (`1.01a`)** without installing an ARM cross-compiler:
+
+1. Download the pre-built **`s120-101a-chdk-zh_tw.zip`** from the repository's **GitHub Releases** page (GPL-2.0 CHDK binaries only — no Canon ROM included).
+2. Prepare a spare **FAT32 SD card** (≤ 32 GB recommended) and write the `BOOTDISK` signature at bootsector offset `0x1E0` (you can use `scripts/canon-basic/script_disk_tool.py`, STICK, or EOScard).
+3. Extract the ZIP directly to the **root of the SD card** so it contains `DISKBOOT.BIN`, `CHDK/MODULES/*.flt`, `CHDK/LANG/zh_tw.lng`, and `CHDK/FONTS/zh_tw16.cjk`.
+4. Slide the SD card's physical **write-protect switch to LOCK** (CHDK bypasses read-only mode in software so photos and DNGs still save normally).
+5. Power on the camera. To switch the menu to Taiwan Traditional Chinese:
+   `<ALT>` → `MENU` → `CHDK Settings` → `Menu Settings` → `Language...` → select **`ZH_TW.LNG`** (`zh_tw16.cjk` lazy-loads automatically).
+
+## Build from Source (One-Command Script)
 
 Prerequisites: `git`, `make`, `python3`, host `gcc`/`g++`, and `arm-none-eabi-gcc` / `arm-none-eabi-binutils` / `arm-none-eabi-newlib`.
 
-```bash
-# 1. Clone this repository and official CHDK trunk inside it (ignored by .gitignore)
-cd /path/to/s120-chdk-lab
-git clone https://github.com/CHDK/chdk.git chdk
-
-# 2. Copy the S120 1.01a port into chdk/
-cp -r port/loader/s120 chdk/loader/s120
-cp -r port/platform/s120 chdk/platform/s120
-
-# 3. Apply the UTF-8 CJK UI patch and copy language/font assets
-git -C chdk apply ../scripts/zh-tw/rbf_font_utf8.patch
-mkdir -p chdk/CHDK/LANG chdk/CHDK/FONTS
-cp scripts/zh-tw/zh_tw.lng chdk/CHDK/LANG/zh_tw.lng
-cp scripts/zh-tw/zh_tw16.cjk chdk/CHDK/FONTS/zh_tw16.cjk
-
-# 4. Build (DO NOT use -j; CHDK's Makefiles have parallel race conditions)
-make -C chdk PLATFORM=s120 PLATFORMSUB=101a clean
-make -C chdk PLATFORM=s120 PLATFORMSUB=101a fir
-```
-
-> **Build Notes (GCC 16 & Parallel Make)**
-> - Always run single-threaded (`make` without `-j`) to avoid missing generated headers or link races in `chdk/`.
-> - With newer toolchains (e.g., GCC 16), CHDK host/ARM build rules may require relaxing new default warnings/C standard flags if upstream `arm_rules.inc` / `makefile_modules.inc` have not yet been updated for GCC 16.
-> - If you modify `scripts/zh-tw/zh_tw.lng`, regenerate `zh_tw16.cjk` with `python3 scripts/zh-tw/build_cjk_font.py` and keep both copies in sync.
-
-## SD Card Setup & Switching to `ZH_TW.LNG`
-
-1. Use a spare **FAT32 SD card** (≤ 32 GB recommended) and write the `BOOTDISK` signature at offset `0x1E0` (you can inspect/prepare boot flags with `scripts/canon-basic/script_disk_tool.py`).
-2. Copy the build artifacts to the SD card (replace `/run/media/$USER/CANON_DC` with your mount point):
+All build workarounds discovered during porting are bundled in `patches/chdk-s120-build.patch` and `patches/localbuildconf.inc.example`. Run the one-command script to clone upstream CHDK, apply all patches, build single-threaded, and optionally package a ready-to-use SD card ZIP:
 
 ```bash
-SD="/run/media/$USER/CANON_DC"
-cp chdk/bin/DISKBOOT.BIN "$SD/"
-mkdir -p "$SD/CHDK/MODULES" "$SD/CHDK/LANG" "$SD/CHDK/FONTS"
-cp chdk/CHDK/MODULES/*.flt "$SD/CHDK/MODULES/"
-cp chdk/CHDK/LANG/zh_tw.lng "$SD/CHDK/LANG/"
-cp chdk/CHDK/FONTS/zh_tw16.cjk "$SD/CHDK/FONTS/"
-sync
+# Clone upstream CHDK (if needed), sync S120 port, apply all patches, and build
+./scripts/build.sh
+
+# Build AND create dist/s120-101a-chdk-zh_tw.zip for SD card / GitHub Releases
+./scripts/build.sh --package
+
+# Re-package an existing build without recompiling
+python3 scripts/package_release.py
 ```
 
-3. Slide the SD card's physical **write-protect switch to LOCK** (CHDK bypasses read-only mode in software so photos and DNGs still save normally).
-4. Power on the camera. To switch the menu to Taiwan Traditional Chinese:
-   `<ALT>` → `MENU` → `CHDK Settings` → `Menu Settings` → `Language...` → select **`ZH_TW.LNG`**.
-   (`zh_tw16.cjk` is lazy-loaded automatically — no manual font selection required.)
+> If you edit `scripts/zh-tw/zh_tw.lng`, regenerate `zh_tw16.cjk` with `python3 scripts/zh-tw/build_cjk_font.py` before running `./scripts/build.sh`.
+
+## Pitfalls & Fixes (Avoid Repeating Our Debugging)
+
+Every major trap we hit while bringing up S120 `1.01a` — already fixed in `port/`, `patches/`, and `scripts/`:
+
+| Area | Symptom / Pitfall | Root Cause | Fix Included |
+| :--- | :--- | :--- | :--- |
+| **Build (Parallel Make)** | Random missing generated headers or link errors during `make -j` | Upstream CHDK Makefiles have parallel race conditions | Always run single-threaded `make` (enforced by `scripts/build.sh`). |
+| **Build (GCC 14–16 Check)** | Build aborts immediately with unsupported GCC version error | Upstream CHDK checks against older ARM GCC versions | `DISABLE_GCC_VERSION_CHECK=1` in `patches/localbuildconf.inc.example`. |
+| **Build (C23 Default)** | Compile errors on legacy C code under GCC 15/16 | Newer GCC defaults to C23 | Added `-std=gnu17` to `arm_rules.inc` in `patches/chdk-s120-build.patch`. |
+| **Build (Thumb-2 Modules)** | Potential tail-call issues in Thumb-2 `.flt` modules | Sibling-call optimization across long-call boundaries | Added `-fno-optimize-sibling-calls` to `makefile_modules.inc` in `patches/chdk-s120-build.patch`. |
+| **Build (`camera_list.csv`)** | Upstream scripts/targets do not recognize `s120 101a` | `s120` is not yet in upstream `camera_list.csv` | Added `s120,101a,ALPHA,,` in `patches/chdk-s120-build.patch`. |
+| **Boot (SD Card Error)** | Intermittent native **"Memory card error"** on boot | `SdPowerOff` in `task_Startup_my()` pointed to wrong stub `sub_fc0acbaa` | Fixed to `sub_fc0acae6` in `port/platform/s120/sub/101a/boot.c` ([Stage 3B notes](notes/phase3b-stability-fixes.md)). |
+| **Dials (`<ALT>` Crash)** | Instant shutdown when exiting `<ALT>` after turning dials (`ASSERT!! RotaryEncoder_Camif.c Line 523`) | `dial_positions` offset was off by `-0x10` (`0x0000fcd0`) | Fixed to `0x0000fce0` in `port/platform/s120/sub/101a/stubs_min.S` ([Stage 3B notes](notes/phase3b-stability-fixes.md)). |
+| **DNG / Date Folders** | Crash when saving DNG into Canon date folders (`ASSERT!! DriveLetterManager.c Line 105`) | `GetImageFolder` stub omitted the `'A'` drive-letter prefix | Pointed `GetImageFolder` to `0xfc2e6321` and enabled `CAM_DATE_FOLDER_NAMING = 0x80` in `port/platform/s120/`. |
+| **UTF-8 CJK UI** | Garbled characters or broken alignment in `<ALT>` help screen & message boxes | Legacy 8-bit `draw_string` counted UTF-8 bytes instead of display columns | Added `cjk_utf8_decode_next`, `cjk_utf8_line_cols`, and `draw_utf8_padded` in `scripts/zh-tw/rbf_font_utf8.patch`. |
 
 ## Safety & Legal Disclaimer
 

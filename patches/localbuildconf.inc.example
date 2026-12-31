@@ -1,0 +1,11 @@
+# Local CHDK build configuration for Canon PowerShot S120 (1.01a)
+# Copy this file to chdk/localbuildconf.inc (scripts/build.sh does this automatically).
+
+# Allow newer ARM GCC toolchains (e.g. GCC 14/15/16) without failing CHDK's version check
+DISABLE_GCC_VERSION_CHECK=1
+
+# Optional: Enable Capstone-based DIGIC 6 reverse-engineering tools (finsig_thumb2, capdis)
+# Uncomment if you have libcapstone installed and plan to inspect ROM dumps:
+# OPT_CAPSTONE_TOOLS=1
+# CAPSTONE_TOOLS_INC=-I/usr/include/capstone
+# CAPSTONE_TOOLS_LINK=-lcapstone

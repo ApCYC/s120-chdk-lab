@@ -1,0 +1,35 @@
+diff --git a/arm_rules.inc b/arm_rules.inc
+index 08f16b0..de7974c 100644
+--- a/arm_rules.inc
++++ b/arm_rules.inc
+@@ -41,7 +41,7 @@ endif
+ # -fno-schedule-insns2 for this gcc bug http://gcc.gnu.org/bugzilla/show_bug.cgi?id=38644
+ # technically not required for gcc >= 4.6.3, and probably not required for vxworks cams
+ # see http://chdk.setepontos.com/index.php?topic=8273.msg100205#msg100205
+-CFLAGS+=-fno-inline -Os -fno-strict-aliasing -fno-schedule-insns2
++CFLAGS+=-std=gnu17 -fno-inline -Os -fno-strict-aliasing -fno-schedule-insns2
+ # for gcc >= v4, we want to allow use of strd etc
+ # Also set architecture version for modules (to prevent loading on wrong build), and set platform drawing method.
+ ifndef THUMB_FW
+diff --git a/camera_list.csv b/camera_list.csv
+index e94f5b0..796ef68 100644
+--- a/camera_list.csv
++++ b/camera_list.csv
+@@ -405,3 +405,4 @@ g7x2,101a,BETA,,
+ g7x2,101b,BETA,101a,SKIP_AUTOBUILD
+ g7x2,110b,BETA,,
+ g7x2,120a,ALPHA,,
++s120,101a,ALPHA,,
+diff --git a/makefile_modules.inc b/makefile_modules.inc
+index 950e9c1..79dc7a0 100644
+--- a/makefile_modules.inc
++++ b/makefile_modules.inc
+@@ -3,7 +3,7 @@
+ include $(topdir)makefile_base.inc
+ include $(topdir)arm_rules.inc
+ 
+-CFLAGS+=-mthumb -mlong-calls -DCHDK_MODULE_CODE
++CFLAGS+=-mthumb -mlong-calls -fno-optimize-sibling-calls -DCHDK_MODULE_CODE
+ 
+ include $(topdir)build_rules.inc
+ 
