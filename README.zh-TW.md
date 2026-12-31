@@ -10,9 +10,14 @@ tags:
   - dryos
 ---
 
-# s120-chdk-lab
+# `s120-chdk-lab`
 
-[English](README.md)
+[![English](https://img.shields.io/badge/Language-English-lightgrey.svg)](README.md)
+[![繁體中文（臺灣）](https://img.shields.io/badge/Language-繁體中文（臺灣）-blue.svg)](README.zh-TW.md)
+
+[![License: GPL v2](https://img.shields.io/badge/License-GPL_v2-green.svg)](LICENSE)
+![Canon S120](https://img.shields.io/badge/Canon%20S120-1.01a%20%28DIGIC%206%29-red.svg)
+![CHDK Port](https://img.shields.io/badge/CHDK%20Port-實機驗證通過-brightgreen.svg)
 
 針對 **Canon PowerShot S120（`1.01a`，DIGIC 6 / DryOS R52）** 的非破壞性 SD 卡改機與 **CHDK（Canon Hack Development Kit）** 移植專案：從 Canon Basic（`extend.m`）腳本驗證與原廠 ROM 傾印出發，一路完成具備實拍／寫檔／DNG 輸出能力且通過實機驗證的 CHDK 移植，並額外實作輕量 **臺灣繁體中文 UTF-8 CJK 點陣字型介面**。
 
@@ -128,3 +133,7 @@ sync
 - **非破壞性原則**：所有程式碼皆僅載入至相機 RAM，絕不呼叫未知的 Flash 寫入型 Event Procedures。
 - **不包含原廠韌體**：原廠 ROM 傾印檔（`dumps/*.BIN`）已於 `.gitignore` 排除，不會上傳至版本庫。
 - **風險自負**：請一律使用備用 SD 卡並確保電池電量充足；若測試過程遇當機，拔除並重裝電池即可復原。
+
+## 授權條款
+
+本專案（包含 `port/` 內的 S120 CHDK 移植碼與 `scripts/zh-tw/` 的 UTF-8 CJK 介面補丁）採用 **GNU General Public License v2.0**（[LICENSE](LICENSE)），與上游 [CHDK](https://chdk.fandom.com/) 授權一致。內附精簡點陣字型檔（`zh_tw16.cjk`）係由 **思源黑體（Source Han Sans TW）**（SIL Open Font License 1.1）點陣化產生。

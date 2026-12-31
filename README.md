@@ -10,9 +10,14 @@ tags:
   - dryos
 ---
 
-# s120-chdk-lab
+# `s120-chdk-lab`
 
-[繁體中文 (臺灣)](README.zh-TW.md)
+[![English](https://img.shields.io/badge/Language-English-blue.svg)](README.md)
+[![繁體中文（臺灣）](https://img.shields.io/badge/Language-繁體中文（臺灣）-lightgrey.svg)](README.zh-TW.md)
+
+[![License: GPL v2](https://img.shields.io/badge/License-GPL_v2-green.svg)](LICENSE)
+![Canon S120](https://img.shields.io/badge/Canon%20S120-1.01a%20%28DIGIC%206%29-red.svg)
+![CHDK Port](https://img.shields.io/badge/CHDK%20Port-Hardware%20Verified-brightgreen.svg)
 
 A non-destructive SD-card hacking and **CHDK (Canon Hack Development Kit)** porting lab for the **Canon PowerShot S120 (`1.01a`, DIGIC 6 / DryOS R52)** — progressing from Canon Basic (`extend.m`) scripting and full ROM dumping to a hardware-verified CHDK port with shooting/filewrite/DNG hooks and a custom **Taiwan Traditional Chinese UTF-8 CJK bitmap UI**.
 
@@ -128,3 +133,7 @@ sync
 - **Non-destructive only**: Code runs exclusively in volatile RAM from the SD card. Never call unknown flash-writing Event Procedures.
 - **No copyrighted firmware included**: Original Canon ROM dumps (`dumps/*.BIN`) are excluded by `.gitignore` and are **not** distributed in this repository.
 - **Use at your own risk**: Always use a spare SD card and a charged battery. If the camera ever freezes, remove and reinsert the battery to recover.
+
+## License
+
+This project (including the S120 CHDK port under `port/` and the CHDK UTF-8 CJK UI patch under `scripts/zh-tw/`) is licensed under the **GNU General Public License v2.0** ([LICENSE](LICENSE)), matching upstream [CHDK](https://chdk.fandom.com/). The bundled compact bitmap font (`zh_tw16.cjk`) is rasterized from **Source Han Sans TW** (SIL Open Font License 1.1).
