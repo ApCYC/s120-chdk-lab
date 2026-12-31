@@ -51,8 +51,18 @@ tags:
 - [x] 驗證電池電壓 `VbattGet`（`0xfc130821` → `0xfc1305f4`）直接回傳 mV（`3000 mV` 參考基準），符合 `main.c` 中 NB-6LH `3400..4150 mV` 設定
 - [x] 實機驗證 UI 位置記憶正常，且無新增 `ROMLOG.LOG` 當機紀錄
 
-### Stage 3C ＋ 台灣繁體中文介面（進行中）
+### Stage 3C：核心拍攝、寫檔、CRC 與日期資料夾 DNG（已完成）
 
-- [ ] 補齊拍攝與寫檔掛鉤：`capt_seq.c`、`filewrite.c`、`firmware_crc_data.h`
-- [ ] 實作台灣繁體中文介面：`zh_tw.lng` 語系檔與 UTF-8 CJK 點陣字型引擎
-- [ ] 實機驗證進階功能：覆寫快門／ISO → 間隔攝影腳本（Lua／uBASIC）→ RAW／直方圖
+- [x] 補齊拍攝與寫檔掛鉤：`capt_seq.c`（`task_CaptSeq`、`task_ExpDrv`、`nrflag`）、`filewrite.c`（`task_FileWrite`）、RAW 緩衝區位址與 `firmware_crc_data.h`（4 組真實 ROM CRC32）
+- [x] 啟用 `CAM_DATE_FOLDER_NAMING = 0x80` 並修正 `GetImageFolder = 0xfc2e6321`（補上 `'A'` 磁碟機代號前綴，根治 `ASSERT!! DriveLetterManager.c Line 105`）
+- [x] 實機驗證 **19.29 MB `.DNG`** 成功寫入 Canon 日期資料夾（`DCIM/100___12/`）
+
+### 臺灣繁體中文 UTF-8 CJK 介面（已完成）
+
+- [x] 擴充 `rbf_font.c` 懶載入 1bpp CJK 點陣引擎（維持 100% 相容傳統 8-bit 語系）
+- [x] 方案 A 全面去亂碼：擴充 `gui_draw_text.c`、`gui_mbox.c` 支援 3-byte UTF-8 CJK 繪製與寬度計算，並完成 672 筆 `zh_tw.lng` 臺灣繁體中文翻譯與 531 字 `zh_tw16.cjk`（`18,066` bytes）
+- [x] 修復 `<ALT>` 快捷鍵說明畫面 byte 截斷亂碼（`gui.c` 新增 `draw_utf8_padded()` 依視覺欄寬安全對齊）
+
+### 後續可選驗證
+
+- [ ] 進階功能實測：覆寫快門／ISO → 間隔攝影腳本（Lua／uBASIC）→ 直方圖與 `fwcrc.flt` 校驗
