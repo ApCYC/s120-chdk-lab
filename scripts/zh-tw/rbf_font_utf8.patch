@@ -1,3 +1,105 @@
+diff --git a/core/gui.c b/core/gui.c
+index 85b8052..e5a9ee2 100644
+--- a/core/gui.c
++++ b/core/gui.c
+@@ -2477,27 +2477,53 @@ static char* gui_shortcut_text(int button)
+     }
+ }
+ 
++// Draw padded UTF-8 string using visual 8px column width (safe against mid-UTF-8 truncation)
++static void draw_utf8_padded(int x, int y, const char *s, int col_width, int align_right, twoColors col)
++{
++    int cols = cjk_utf8_line_cols(s, 0);
++    int max_px = col_width * FONT_WIDTH;
++    int pad_cols = (cols < col_width) ? (col_width - cols) : 0;
++    int drawn_end = x + max_px;
++
++    if (align_right && pad_cols > 0)
++    {
++        int pad_px = pad_cols * FONT_WIDTH;
++        draw_rectangle(x, y, x + pad_px - 1, y + FONT_HEIGHT - 1, MAKE_COLOR(BG_COLOR(col), BG_COLOR(col)), RECT_BORDER0 | DRAW_FILLED);
++        draw_string_clipped(x + pad_px, y, s, col, max_px - pad_px);
++    }
++    else
++    {
++        int rx = draw_string_clipped(x, y, s, col, max_px);
++        if (rx < drawn_end)
++            draw_rectangle(rx, y, drawn_end - 1, y + FONT_HEIGHT - 1, MAKE_COLOR(BG_COLOR(col), BG_COLOR(col)), RECT_BORDER0 | DRAW_FILLED);
++    }
++}
++
+ static int shortcut_text(int x, int y, int button, int func_str, const char *state, twoColors col)
+ {
+-    buf[0] = 0;
++    const char *label = lang_str(func_str);
+     if (state)
+     {
+-        sprintf(buf,"%-5s %20s",gui_shortcut_text(button),lang_str(func_str));
+-        buf[26] = 0;
+-        sprintf(buf+strlen(buf)," [%6s",state);
+-        buf[34] = 0;
+-        strcat(buf,"]");
++        // Column layout: 5 (key) + 1 (space) + 20 (label) + 1 (space) + 8 ([xxxxxx]) = 35 cols
++        draw_utf8_padded(x, y, gui_shortcut_text(button), 5, 0, col);
++        draw_utf8_padded(x + 5 * FONT_WIDTH, y, " ", 1, 0, col);
++        draw_utf8_padded(x + 6 * FONT_WIDTH, y, label, 20, 1, col);
++        sprintf(buf, " [%6s", state);
++        buf[8] = 0;
++        strcat(buf, "]");
++        draw_utf8_padded(x + 26 * FONT_WIDTH, y, buf, 9, 0, col);
+     }
+     else if (button)
+     {
+-        sprintf(buf,"%-5s %29s",gui_shortcut_text(button),lang_str(func_str));
++        // Column layout: 5 (key) + 1 (space) + 29 (label) = 35 cols
++        draw_utf8_padded(x, y, gui_shortcut_text(button), 5, 0, col);
++        draw_utf8_padded(x + 5 * FONT_WIDTH, y, " ", 1, 0, col);
++        draw_utf8_padded(x + 6 * FONT_WIDTH, y, label, 29, 1, col);
+     }
+     else
+     {
+-        sprintf(buf,"%-35s",lang_str(func_str));
++        draw_utf8_padded(x, y, label, 35, 0, col);
+     }
+-    buf[35] = 0;
+-    draw_string(x, y, buf, col);
+     return y + FONT_HEIGHT;
+ }
+ 
+@@ -2531,24 +2557,22 @@ static void gui_draw_alt_helper()
+     twoColors col = user_color(conf.menu_color);
+     twoColors hdr_col = user_color(conf.menu_title_color);
+ 
+-    sprintf(buf,lang_str(LANG_HELP_HEADER),
+-            lang_str(LANG_HELP_ALT_SHORTCUTS),
+-            (conf.user_menu_enable && conf.user_menu_as_root)?lang_str(LANG_HELP_USER_MENU):lang_str(LANG_HELP_CHDK_MENU)); 
+-    buf[35] = 0;
+-    draw_string(x, y, buf, hdr_col);
++    const char *hdr_right = (conf.user_menu_enable && conf.user_menu_as_root)?lang_str(LANG_HELP_USER_MENU):lang_str(LANG_HELP_CHDK_MENU);
++    draw_utf8_padded(x, y, lang_str(LANG_HELP_ALT_SHORTCUTS), 20, 0, hdr_col);
++    draw_utf8_padded(x + 20 * FONT_WIDTH, y, " ", 1, 0, hdr_col);
++    draw_utf8_padded(x + 21 * FONT_WIDTH, y, hdr_right, 14, 0, hdr_col);
+     y += FONT_HEIGHT;
+ 
+     if (conf.user_menu_enable)
+     {
+-        sprintf(buf,lang_str(LANG_HELP_HEADER),
+-                lang_str(LANG_HELP_HALF_PRESS),
+-                (conf.user_menu_enable && conf.user_menu_as_root)?lang_str(LANG_HELP_CHDK_MENU):lang_str(LANG_HELP_USER_MENU)); 
+-        buf[35] = 0;
+-        draw_string(x, y, buf, col);
++        const char *um_right = (conf.user_menu_enable && conf.user_menu_as_root)?lang_str(LANG_HELP_CHDK_MENU):lang_str(LANG_HELP_USER_MENU);
++        draw_utf8_padded(x, y, lang_str(LANG_HELP_HALF_PRESS), 20, 0, col);
++        draw_utf8_padded(x + 20 * FONT_WIDTH, y, " ", 1, 0, col);
++        draw_utf8_padded(x + 21 * FONT_WIDTH, y, um_right, 14, 0, col);
+         y += FONT_HEIGHT;
+     }
+ 
+-    draw_string(x, y, lang_str(LANG_HELP_SCRIPTS), col);
++    draw_utf8_padded(x, y, lang_str(LANG_HELP_SCRIPTS), 35, 0, col);
+     y += FONT_HEIGHT;
+ 
+ #if !defined(CAM_HAS_MANUAL_FOCUS) && defined(SHORTCUT_MF_TOGGLE)
 diff --git a/core/gui_draw_text.c b/core/gui_draw_text.c
 index 32b23ab..ecc89f7 100644
 --- a/core/gui_draw_text.c

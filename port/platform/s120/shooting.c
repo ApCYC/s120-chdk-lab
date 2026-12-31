@@ -150,7 +150,9 @@ long get_target_file_num()
 #if defined(CAM_DATE_FOLDER_NAMING)
 /*
   CAM_DATE_FOLDER_NAMING = 0x80 (verified in CobjMngr.c sub_fc2e61c4 @ 0xfc2e61cc)
-  S120 _GetImageFolder (0xfc2e6257) takes 3 args (out, file_counter, mode);
+  S120 _GetImageFolder (0xfc2e6321) takes 3 args (out, file_counter, mode),
+  calls sub_fc2e61c4 into 0x000c971c, and prepends uppercase drive letter 'A'
+  at out[0] so out becomes "A/DCIM/100___12".
   4th arg (time) matches G16/SX280 calling convention and is harmlessly ignored.
 */
 void get_target_dir_name(char *out)
