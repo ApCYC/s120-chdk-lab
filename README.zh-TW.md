@@ -67,7 +67,9 @@ s120-chdk-lab/
 ├── README.md                 # 英文總覽、避坑指南與建置說明
 ├── README.zh-TW.md           # 臺灣繁體中文總覽
 ├── docs/
-│   └── roadmap.md            # 分階段技術路線與檢查清單
+│   ├── roadmap.md            # 分階段技術路線與檢查清單
+│   ├── user-guide.md         # S120 CHDK 實戰操作手冊與 7 大功能教學（英文）
+│   └── user-guide.zh-TW.md   # S120 CHDK 實戰操作手冊與 7 大功能教學（臺灣繁體中文）
 ├── patches/
 │   ├── chdk-s120-build.patch # 上游 CHDK 建置修正補丁（GCC 14–16、Thumb-2 模組、camera_list.csv）
 │   └── localbuildconf.inc.example # 現成可用的 localbuildconf.inc 範本
@@ -79,6 +81,7 @@ s120-chdk-lab/
 │   ├── package_release.py    # 打包 GitHub Releases 用 SD 卡開箱即用包（不含原廠 ROM）
 │   ├── blinker/              # 獨立 LED GPIO 點燈測試（0xD20B0994）
 │   ├── canon-basic/          # Canon Basic 腳本（script.req, extend*.m, script_disk_tool.py）
+│   ├── lua/                  # S120 專屬 CHDK Lua 腳本（如 s120_tl.lua 縮時與星空長曝）
 │   └── zh-tw/                # zh_tw.lng, zh_tw16.cjk, build_cjk_font.py, rbf_font_utf8.patch
 ├── notes/                    # 傾印紀錄、finsig/G16 對照與 Stage 3B 除錯筆記
 ├── dumps/                    # 本機 ROM 傾印檔目錄（*.BIN 已由 .gitignore 排除）
@@ -94,7 +97,9 @@ s120-chdk-lab/
 3. 將壓縮檔內容直接解壓至 **SD 卡根目錄**，確認包含 `DISKBOOT.BIN`、`CHDK/MODULES/*.flt`、`CHDK/LANG/zh_tw.lng` 與 `CHDK/FONTS/zh_tw16.cjk`。
 4. 將 SD 卡側邊的實體 **防寫開關撥至 LOCK**（CHDK 會於軟體層忽略唯讀狀態，不影響正常存檔與 DNG 拍攝）。
 5. 開機進入 CHDK 後，依序操作：
-   `<ALT>` → `MENU` → `CHDK Settings` → `Menu Settings` → `Language...` → 選擇 **`ZH_TW.LNG`**（`zh_tw16.cjk` 會自動懶載入，無須另外手動指定字型檔）。
+   `<ALT>`（預設為 `RING FUNC.` 鍵）→ `MENU` → `CHDK Settings` → `Menu Settings` → `Language...` → 選擇 **`ZH_TW.LNG`**（`zh_tw16.cjk` 會自動懶載入，無須另外手動指定字型檔）。
+
+> 裝好後不知道怎麼開始玩？請直接參考 **[S120 CHDK 實戰操作手冊與 7 大功能教學](docs/user-guide.zh-TW.md)**（[English Version](docs/user-guide.md)）。
 
 ## 從原始碼建置（一鍵腳本）
 

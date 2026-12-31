@@ -67,7 +67,9 @@ s120-chdk-lab/
 ├── README.md                 # English overview, pitfalls & build guide
 ├── README.zh-TW.md           # Taiwan Traditional Chinese overview
 ├── docs/
-│   └── roadmap.md            # Phase-by-phase checklist
+│   ├── roadmap.md            # Phase-by-phase checklist
+│   ├── user-guide.md         # Practical CHDK user guide & 7 feature tutorials (English)
+│   └── user-guide.zh-TW.md   # Practical CHDK user guide & 7 feature tutorials (Taiwan Traditional Chinese)
 ├── patches/
 │   ├── chdk-s120-build.patch # Upstream CHDK build fixes (GCC 14–16, Thumb-2 modules, camera_list.csv)
 │   └── localbuildconf.inc.example # Ready-to-use localbuildconf.inc template
@@ -79,6 +81,7 @@ s120-chdk-lab/
 │   ├── package_release.py    # Packages SD-card ready ZIP for GitHub Releases (no ROM included)
 │   ├── blinker/              # Standalone LED GPIO blinker test (0xD20B0994)
 │   ├── canon-basic/          # Canon Basic scripts (script.req, extend*.m, script_disk_tool.py)
+│   ├── lua/                  # Custom S120 CHDK Lua scripts (e.g., s120_tl.lua timelapse & astro)
 │   └── zh-tw/                # zh_tw.lng, zh_tw16.cjk, build_cjk_font.py, rbf_font_utf8.patch
 ├── notes/                    # Dump logs, finsig/G16 comparison, and Stage 3B debugging notes
 ├── dumps/                    # Local ROM dump directory (*.BIN ignored by .gitignore)
@@ -94,7 +97,9 @@ If you just want to run CHDK + Taiwan Traditional Chinese UI on your **S120 (`1.
 3. Extract the ZIP directly to the **root of the SD card** so it contains `DISKBOOT.BIN`, `CHDK/MODULES/*.flt`, `CHDK/LANG/zh_tw.lng`, and `CHDK/FONTS/zh_tw16.cjk`.
 4. Slide the SD card's physical **write-protect switch to LOCK** (CHDK bypasses read-only mode in software so photos and DNGs still save normally).
 5. Power on the camera. To switch the menu to Taiwan Traditional Chinese:
-   `<ALT>` → `MENU` → `CHDK Settings` → `Menu Settings` → `Language...` → select **`ZH_TW.LNG`** (`zh_tw16.cjk` lazy-loads automatically).
+   `<ALT>` (`RING FUNC.` by default) → `MENU` → `CHDK Settings` → `Menu Settings` → `Language...` → select **`ZH_TW.LNG`** (`zh_tw16.cjk` lazy-loads automatically).
+
+> Ready to shoot? Read the full **[S120 CHDK Practical User Guide & 7 Feature Tutorials](docs/user-guide.md)** ([繁體中文版](docs/user-guide.zh-TW.md)).
 
 ## Build from Source (One-Command Script)
 
