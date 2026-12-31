@@ -87,8 +87,7 @@
     #undef  EDGE_HMARGIN
     #define EDGE_HMARGIN                        10
 
-    // Disabled for Stage 3A minimal boot test (will enable in Stage 3C)
-    #undef  CAM_HAS_FILEWRITETASK_HOOK
+    #define CAM_HAS_FILEWRITETASK_HOOK          1
     #undef  CAM_HOTSHOE_OVERRIDE
     #undef  CAM_DATE_FOLDER_NAMING
 

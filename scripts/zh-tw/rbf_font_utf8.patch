@@ -1,0 +1,268 @@
+diff --git a/lib/font/rbf_font.c b/lib/font/rbf_font.c
+index 181694d..c282d31 100644
+--- a/lib/font/rbf_font.c
++++ b/lib/font/rbf_font.c
+@@ -56,6 +56,26 @@ static unsigned char *ubuffer = 0;                  // uncached memory buffer fo
+ static font *rbf_symbol_font = 0, *rbf_font = 0;
+ static int rbf_codepage = FONT_CP_WIN; 
+ 
++//-------------------------------------------------------------------
++// Compact 1bpp CJK bitmap font support (UTF-8 3-byte BMP glyphs)
++// Loaded lazily on first UTF-8 CJK character; zero overhead for 8-bit languages.
++#define CJK_FONT_MAGIC      0x314B4A43  // "CJK1" (little-endian)
++#define CJK_FONT_FILE       "A/CHDK/FONTS/zh_tw16.cjk"
++
++typedef struct {
++    unsigned int magic;         // CJK_FONT_MAGIC
++    unsigned short count;       // number of glyphs (codepoints sorted ascending)
++    unsigned char width;        // glyph width in pixels (e.g. 16)
++    unsigned char height;       // glyph height in pixels (e.g. 16)
++    unsigned short stride;      // bytes per row = (width + 7) / 8
++    unsigned short glyph_size;  // bytes per glyph = stride * height
++} cjk_font_hdr;
++
++static cjk_font_hdr cjk_hdr;
++static unsigned short *cjk_codepoints = 0;
++static unsigned char *cjk_glyphs = 0;
++static int cjk_load_state = 0;  // 0 = unloaded, 1 = loaded, -1 = failed/missing
++
+ //-------------------------------------------------------------------
+ 
+ font *new_font() {
+@@ -288,21 +308,199 @@ int rbf_symbol_width(int ch) {
+     return rbf_symbol_font->wTable[ch];
+ }
+ 
++//-------------------------------------------------------------------
++// Lazy-load compact CJK bitmap font into cached RAM
++static void cjk_font_load(void) {
++    if (cjk_load_state != 0)
++        return;
++
++    cjk_load_state = -1;
++
++    if (!ubuffer)
++        init_fonts();
++    if (!ubuffer)
++        return;
++
++    int fd = open(CJK_FONT_FILE, O_RDONLY, 0777);
++    if (fd < 0)
++        return;
++
++    cjk_font_hdr hdr;
++    int n = font_read(fd, (unsigned char *)&hdr, sizeof(cjk_font_hdr));
++    if ((n == (int)sizeof(cjk_font_hdr)) &&
++        (hdr.magic == CJK_FONT_MAGIC) &&
++        (hdr.count > 0) && (hdr.count <= 8192) &&
++        (hdr.width > 0) && (hdr.width <= 24) &&
++        (hdr.height > 0) && (hdr.height <= 24) &&
++        (hdr.stride == (unsigned short)((hdr.width + 7) >> 3)) &&
++        (hdr.glyph_size == (unsigned short)(hdr.stride * hdr.height)))
++    {
++        int cp_bytes = (int)hdr.count * (int)sizeof(unsigned short);
++        int gl_bytes = (int)hdr.count * (int)hdr.glyph_size;
++        unsigned short *cps = malloc(cp_bytes);
++        unsigned char *gls = cps ? malloc(gl_bytes) : 0;
++
++        if (cps && gls) {
++            int r1 = font_read(fd, (unsigned char *)cps, cp_bytes);
++            int r2 = font_read(fd, gls, gl_bytes);
++            if ((r1 == cp_bytes) && (r2 == gl_bytes)) {
++                cjk_hdr = hdr;
++                cjk_codepoints = cps;
++                cjk_glyphs = gls;
++                cjk_load_state = 1;
++                close(fd);
++                return;
++            }
++        }
++
++        if (gls) free(gls);
++        if (cps) free(cps);
++    }
++
++    close(fd);
++}
++
++static const unsigned char *cjk_font_lookup(unsigned int cp) {
++    if (cp > 0xFFFF)
++        return 0;
++    if (cjk_load_state == 0)
++        cjk_font_load();
++    if (cjk_load_state != 1)
++        return 0;
++
++    int lo = 0;
++    int hi = (int)cjk_hdr.count - 1;
++    unsigned short target = (unsigned short)cp;
++    while (lo <= hi) {
++        int mid = (lo + hi) >> 1;
++        unsigned short cur = cjk_codepoints[mid];
++        if (cur == target)
++            return &cjk_glyphs[mid * cjk_hdr.glyph_size];
++        if (cur < target)
++            lo = mid + 1;
++        else
++            hi = mid - 1;
++    }
++    return 0;
++}
++
++static int is_cjk_codepoint(unsigned int cp) {
++    return ((cp >= 0x3000) && (cp <= 0x303F)) ||
++           ((cp >= 0x4E00) && (cp <= 0x9FFF)) ||
++           ((cp >= 0xFF00) && (cp <= 0xFFEF));
++}
++
++// Decode next UTF-8 3-byte CJK char or fall back cleanly to 1-byte legacy/ASCII char.
++// Never reads past '\0'. Returns bytes consumed (1 or 3).
++static int utf8_decode_next(const char *str, unsigned int *cp, const unsigned char **glyph) {
++    unsigned char b0 = (unsigned char)str[0];
++    *glyph = 0;
++
++    if ((b0 >= 0xE0) && (b0 <= 0xEF)) {
++        unsigned char b1 = (unsigned char)str[1];
++        if (b1 && ((b1 & 0xC0) == 0x80)) {
++            unsigned char b2 = (unsigned char)str[2];
++            if (b2 && ((b2 & 0xC0) == 0x80)) {
++                unsigned int val = ((unsigned int)(b0 & 0x0F) << 12) |
++                                   ((unsigned int)(b1 & 0x3F) << 6)  |
++                                   ((unsigned int)(b2 & 0x3F));
++                if ((val >= 0x0800) && !((val >= 0xD800) && (val <= 0xDFFF))) {
++                    const unsigned char *g = cjk_font_lookup(val);
++                    if (g) {
++                        *cp = val;
++                        *glyph = g;
++                        return 3;
++                    }
++                    if (is_cjk_codepoint(val)) {
++                        *cp = '?';
++                        return 3;
++                    }
++                }
++            }
++        }
++    }
++
++    *cp = b0;
++    return 1;
++}
++
++static int cjk_draw_glyph(int x, int y, const unsigned char *cdata, twoColors cl) {
++    int gw = cjk_hdr.width;
++    int gh = cjk_hdr.height;
++    int stride = cjk_hdr.stride;
++    int txt_h = rbf_font->hdr.height;
++    int draw_y = y;
++    int src_y0 = 0;
++    int draw_h = gh;
++    color fg = FG_COLOR(cl);
++    color bg = BG_COLOR(cl);
++
++    if (txt_h > gh) {
++        int pad_top = (txt_h - gh) >> 1;
++        if (pad_top > 0)
++            draw_rectangle(x, y, x + gw - 1, y + pad_top - 1, MAKE_COLOR(bg, bg), RECT_BORDER0 | DRAW_FILLED);
++        draw_y = y + pad_top;
++        int pad_bot_y = draw_y + gh;
++        if (pad_bot_y < y + txt_h)
++            draw_rectangle(x, pad_bot_y, x + gw - 1, y + txt_h - 1, MAKE_COLOR(bg, bg), RECT_BORDER0 | DRAW_FILLED);
++    } else if (txt_h < gh) {
++        src_y0 = (gh - txt_h) >> 1;
++        draw_h = txt_h;
++    }
++
++    int yy, xx;
++    for (yy = 0; yy < draw_h; ++yy) {
++        const unsigned char *row = cdata + (src_y0 + yy) * stride;
++        for (xx = 0; xx < gw; ++xx) {
++            draw_pixel(x + xx, draw_y + yy, (row[xx >> 3] & (1 << (xx & 7))) ? fg : bg);
++        }
++    }
++
++    return gw;
++}
++
++static int rbf_next_char_width(const char *str, int *bytes) {
++    unsigned int cp;
++    const unsigned char *glyph;
++    *bytes = utf8_decode_next(str, &cp, &glyph);
++    if (glyph)
++        return cjk_hdr.width;
++    return rbf_char_width((int)cp);
++}
++
++static int rbf_draw_next_char(int x, int y, const char *str, twoColors cl, int *bytes) {
++    unsigned int cp;
++    const unsigned char *glyph;
++    *bytes = utf8_decode_next(str, &cp, &glyph);
++    if (glyph)
++        return cjk_draw_glyph(x, y, glyph, cl);
++    return rbf_draw_char(x, y, (int)cp, cl);
++}
++
+ //-------------------------------------------------------------------
+ int rbf_str_width(const char *str) {
+-    int l=0;
++    int l = 0;
+ 
+     // Calculate how long the string is in pixels
+-    while (*str)
+-        l+=rbf_char_width(*str++);
++    while (*str) {
++        int bytes;
++        l += rbf_next_char_width(str, &bytes);
++        str += bytes;
++    }
+ 
+     return l;
+ }
+ 
+ int rbf_str_clipped_width(const char *str, int l, int maxlen) {
+     // Calculate how long the string is in pixels (possibly clipped to 'maxlen')
+-    while (*str && l+rbf_char_width(*str)<=maxlen)
+-        l+=rbf_char_width(*str++);
++    while (*str) {
++        int bytes;
++        int cw = rbf_next_char_width(str, &bytes);
++        if (l + cw > maxlen)
++            break;
++        l += cw;
++        str += bytes;
++    }
+ 
+     return l;
+ }
+@@ -377,7 +575,9 @@ int rbf_draw_string_c(int x, int y, const char *str, twoColors c1, int c, twoCol
+      int l=0, i=0;
+ 
+      while (*str) {
+-          l+=rbf_draw_char(x+l, y, *str++, (i==c)?c2:c1);
++          int bytes;
++          l += rbf_draw_next_char(x+l, y, str, (i==c)?c2:c1, &bytes);
++          str += bytes;
+           ++i;
+      }
+      return l;
+@@ -411,12 +611,17 @@ int rbf_draw_clipped_string(int x, int y, const char *str, twoColors cl, int l,
+     twoColors inv_cl = MAKE_COLOR(FG_COLOR(cl), BG_COLOR(cl));
+ 
+     // Draw chars from string up to max pixel length
+-    while (*str && l+rbf_char_width(*str)<=maxlen)
++    while (*str)
+     {
++        int bytes;
++        int cw = rbf_next_char_width(str, &bytes);
++        if (l + cw > maxlen)
++            break;
+         if (cursor_on && (cursor_start <= i) && (i <= cursor_end))
+-            l+=rbf_draw_char(x+l, y, *str++, inv_cl);
++            l += rbf_draw_next_char(x+l, y, str, inv_cl, &bytes);
+         else
+-            l+=rbf_draw_char(x+l, y, *str++, cl);
++            l += rbf_draw_next_char(x+l, y, str, cl, &bytes);
++        str += bytes;
+         i++;
+     }
+ 

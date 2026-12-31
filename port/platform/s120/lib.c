@@ -52,21 +52,41 @@ void JogDial_CCW(void)
     _PostLogicalEventToUI(0x873, 1); // RotateJogDialLeft
 }
 
-// *** RAW / DNG handling (Stage 3C placeholder until capt_seq is hooked) ***
+// *** RAW / DNG handling ***
+
+extern int   active_raw_buffer;
+extern char *raw_buffers[];
+extern char *raw_buffers_jpeg[];
 
 char *hook_raw_image_addr()
 {
-    return (char*)0x46cd5360;
+    int i = 0; // AUTO / HYBRID_AUTO use buffer 0
+    if ((camera_info.state.mode_shooting != MODE_AUTO) &&
+        (camera_info.state.mode_shooting != MODE_HYBRID_AUTO))
+    {
+        i = active_raw_buffer & 3;
+        if (shooting_get_prop(PROPCASE_IMAGE_FORMAT) == 1)
+        {
+            return raw_buffers_jpeg[i]; // Canon RAW disabled (JPEG only)
+        }
+    }
+    return raw_buffers[i]; // Canon RAW enabled or AUTO mode
 }
 
 char *hook_alt_raw_image_addr()
 {
-    return (char*)0x46cd5360;
-}
-
-// Stage 3A placeholder until capt_seq.c is hooked in Stage 3C
-void hook_raw_save_complete()
-{
+    int i = 0;
+    if ((camera_info.state.mode_shooting != MODE_AUTO) &&
+        (camera_info.state.mode_shooting != MODE_HYBRID_AUTO))
+    {
+        i = (active_raw_buffer & 3) - 1;
+        if (i < 0) i = 2;
+        if (shooting_get_prop(PROPCASE_IMAGE_FORMAT) == 1)
+        {
+            return raw_buffers_jpeg[i];
+        }
+    }
+    return raw_buffers[i];
 }
 
 // *** Viewport buffer handling ***

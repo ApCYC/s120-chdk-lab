@@ -34,10 +34,25 @@ tags:
 - [x] 執行 `finsig_thumb2` 分析 `1.01a` 韌體並產出 `stubs_entry.S`
 - [x] 比對 `platform/g16` 與 S120 `1.01a` 的記憶體配置、按鍵對應與 LED 位址
 
-## Phase 3：CHDK 最小可開機版本與功能推進
+## Phase 3：CHDK 移植與功能推進
+
+### Stage 3A：最小可開機框架（已完成，commit `6bd266c`）
 
 - [x] 驗證 LED 實體位址（點燈測試：`0xD20B0994` 機背綠燈實測成功）
 - [x] 製作 `BOOTDISK` 開機記憶卡（FAT32 `0x1E0` + Lock 防寫開關 + `DISKBOOT.BIN` v11 實測成功）
-- [x] 建立 `loader/s120` 並驗證 `DISKBOOT.BIN` 可正常載入啟動（Stage 3A 實測進入 CHDK 開機畫面與主選單！）
-- [ ] 建立 `platform/s120`（`boot.c`、`kbd.c`、`lib.c` 已完成並開機驗證；待補 `capt_seq.c`、`filewrite.c`）
-- [ ] 逐步驗證核心功能：CHDK 選單顯示（已達成）→ 全按鍵/雙轉盤/拍照驗證 → 覆寫快門/ISO → 間隔攝影腳本（Lua/uBASIC）→ RAW/直方圖
+- [x] 建立 `loader/s120` 與 `platform/s120` 基礎檔案（`boot.c`、`kbd.c`、`lib.c` 等），驗證 `DISKBOOT.BIN` 成功載入並進入 CHDK 開機畫面與主選單
+
+### Stage 3B：實機穩定性除錯與驗證（已完成）
+
+詳見 [Stage 3B 穩定性除錯與驗證紀錄](../notes/phase3b-stability-fixes.md)：
+
+- [x] 修復間歇性「記憶卡錯誤（Memory card error）」：修正 `task_Startup_my()` 中 `SdPowerOff` 由 `sub_fc0acbaa` 改為 `sub_fc0acae6`（`port/platform/s120/sub/101a/boot.c`）
+- [x] 修復 `<ALT>` 模式轉動前後轉盤後退出當機關機（`ASSERT!! RotaryEncoder_Camif.c Line 523`）：修正 `dial_positions` 由 `0x0000fcd0` 改為 `0x0000fce0`（`+0x10`，後轉盤 `0xfce0/0xfce8`、前轉盤 `0xfce4/0xfcec`，`port/platform/s120/sub/101a/stubs_min.S`）
+- [x] 驗證電池電壓 `VbattGet`（`0xfc130821` → `0xfc1305f4`）直接回傳 mV（`3000 mV` 參考基準），符合 `main.c` 中 NB-6LH `3400..4150 mV` 設定
+- [x] 實機驗證 UI 位置記憶正常，且無新增 `ROMLOG.LOG` 當機紀錄
+
+### Stage 3C ＋ 台灣繁體中文介面（進行中）
+
+- [ ] 補齊拍攝與寫檔掛鉤：`capt_seq.c`、`filewrite.c`、`firmware_crc_data.h`
+- [ ] 實作台灣繁體中文介面：`zh_tw.lng` 語系檔與 UTF-8 CJK 點陣字型引擎
+- [ ] 實機驗證進階功能：覆寫快門／ISO → 間隔攝影腳本（Lua／uBASIC）→ RAW／直方圖

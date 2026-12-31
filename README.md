@@ -29,15 +29,16 @@ tags:
 
 完整進度與檢查清單請見 [技術路線圖](docs/roadmap.md)：
 
-1. **Phase 1 — Canon Basic 入門驗證**
-   - 準備一張備用 FAT32 SD 卡（建議 32GB 以下），寫入 `SCRIPT` 開機磁區標記。
-   - 透過 `script.req` + `extend.m` 跑第一個純唯讀測試腳本（螢幕印字 / 讀取基本狀態）。
-2. **Phase 2 — `1.01a` 韌體傾印與逆向分析**
-   - 執行 Canon Basic Universal Dumper，將 `1.01a` 原廠 ROM（約 67 MB）傾印至 `dumps/`（已設 `.gitignore` 避免誤傳）。
-   - 拉取 CHDK 官方原始碼，使用 `finsig_thumb2` 等工具分析 `1.01a` 函式位址並與 `g16` 對照。
-3. **Phase 3 — 嘗試移植 CHDK 到 S120**
-   - 確認 LED 位址並完成點燈測試（驗證自訂程式碼能順利載入執行）。
-   - 以 `loader/g16` 與 `platform/g16` 為基礎建立 `s120` 最小可開機框架，逐步補齊按鍵、螢幕顯示、拍攝覆寫與腳本支援。
+1. **Phase 1 — Canon Basic 入門驗證（已完成）**
+   - 準備備用 FAT32 SD 卡並寫入 `SCRIPT` 開機磁區標記。
+   - 透過 `script.req` + `extend.m` 驗證 Canon Basic 腳本可於回放模式啟動執行。
+2. **Phase 2 — `1.01a` 韌體傾印與逆向分析（已完成）**
+   - 完成 `1.01a` 原廠 ROM 傾印至 `dumps/`（已設 `.gitignore` 避免誤傳），紀錄見 [ROM 傾印紀錄](notes/phase2-rom-dump-101a.md)。
+   - 使用 `finsig_thumb2` 分析 `1.01a` 函式位址並與 `g16` 完成比對，詳見 [finsig_thumb2 分析與 G16 對照報告](notes/phase2-finsig-and-g16-comparison.md)。
+3. **Phase 3 — CHDK 移植至 S120（進行中）**
+   - **Stage 3A（已完成，`6bd266c`）**：確認機背綠燈位址 `0xD20B0994`，建立 `loader/s120` 與 `platform/s120` 最小可開機框架，實機成功進入 CHDK 開機畫面與主選單。
+   - **Stage 3B（已完成，已通過實機驗證）**：修復間歇性記憶卡錯誤與 `<ALT>` 轉盤退出當機、驗證 `VbattGet` 電壓回報與 UI 位置記憶，且無新增 `ROMLOG.LOG`；詳見 [Stage 3B 穩定性除錯與驗證紀錄](notes/phase3b-stability-fixes.md)。
+   - **Stage 3C ＋ 台灣繁體中文介面（進行中）**：並行推進拍攝／寫檔掛鉤（`capt_seq.c`、`filewrite.c`、`firmware_crc_data.h`）以及台灣繁體中文介面（`zh_tw.lng` ＋ UTF-8 CJK 點陣字型引擎）。
 
 ## 目錄結構
 
@@ -46,10 +47,11 @@ s120-chdk-lab/
 ├── README.md               # 專案總覽與硬體規格
 ├── docs/
 │   └── roadmap.md          # 分階段技術路線與檢查清單
+├── port/                   # S120 CHDK 移植原始碼（loader/s120、platform/s120）
 ├── scripts/
 │   └── canon-basic/        # Canon Basic 腳本（script.req / extend.m）
 ├── dumps/                  # 韌體傾印檔放置處（*.BIN 已由 .gitignore 排除）
-└── notes/                  # 實機測試紀錄與除錯筆記
+└── notes/                  # 實機測試紀錄、逆向分析與除錯筆記
 ```
 
 ## 安全原則

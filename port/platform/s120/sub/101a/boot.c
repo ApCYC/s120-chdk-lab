@@ -122,16 +122,37 @@ void patch_mzrm_sendmsg()
 }
 
 /*************************************************************/
-/* CreateTask_my — Stage 3A: hook InitFileModules only       */
+/* CreateTask_my — Stage 3C: CaptSeq, ExpDrv, InitFileModules, FileWrite */
 /*************************************************************/
 void __attribute__((naked,noinline)) CreateTask_my() {
     asm volatile (
 "    push    {r0}\n"
 
+"    ldr     r0, =task_CaptSeq\n"
+"    cmp     r0, r3\n"
+"    itt     eq\n"
+"    ldreq   r3, =capt_seq_task\n"
+"    orreq   r3, #1\n"
+"    beq     exitHook\n"
+
+"    ldr     r0, =task_ExpDrv\n"
+"    cmp     r0, r3\n"
+"    itt     eq\n"
+"    ldreq   r3, =exp_drv_task\n"
+"    orreq   r3, #1\n"
+"    beq     exitHook\n"
+
 "    ldr     r0, =task_InitFileModules\n"
 "    cmp     r0, r3\n"
 "    itt     eq\n"
 "    ldreq   r3, =init_file_modules_task\n"
+"    orreq   r3, #1\n"
+"    beq     exitHook\n"
+
+"    ldr     r0, =task_FileWrite\n"
+"    cmp     r0, r3\n"
+"    itt     eq\n"
+"    ldreq   r3, =filewritetask\n"
 "    orreq   r3, #1\n"
 "    beq     exitHook\n"
 
@@ -381,7 +402,7 @@ void __attribute__((naked,noinline)) task_Startup_my() {
 "    bl      sub_fc063aa4\n"
 "    bl      sub_fc130ae0\n"
 //"    bl      sub_fc063afa\n"    // startdiskboot commented out to avoid boot loop
-"    bl      sub_fc0acbaa\n"      // SdPowerOff (for UHS SD detection)
+"    bl      sub_fc0acae6\n"      // SdPowerOff (for UHS SD detection; -0x4a before task_SD1stInit @0xfc0acb31)
 "    bl      sub_fc0d5cca\n"
 "    bl      sub_fc130c28\n"
 "    bl      sub_fc063c08\n"
